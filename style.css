@@ -84,7 +84,9 @@ input{width:100%;height:50px;border:2px solid #cdb98a;border-radius:10px;backgro
 @keyframes drop{from{transform:translateY(-14px) scale(1.25)}}
 .melds{display:flex;flex-wrap:wrap;gap:4px 5px;justify-content:center}
 .melds .m{display:inline-flex;gap:1px}.melds .t{--w:calc(var(--d)*.78)}
-.melds .fl .t{--w:calc(var(--d)*.68)}.melds .got{filter:brightness(.86)}
+.melds .fl .t{--w:calc(var(--d)*.68)}
+/* 吃碰進來的那張：牌底用金色線標示，牌面不變灰 */
+.melds .got{box-shadow:0 calc(var(--w)*.06) 0 var(--shade),0 max(3px,calc(var(--w)*.2)) 0 var(--gold)}
 .left .melds,.right .melds{gap:4px 2px}
 .backs{height:calc(var(--d)*.62);width:calc(var(--n)*var(--d)*.42);max-width:100%;border-radius:3px;background:repeating-linear-gradient(90deg,var(--jade) 0 calc(var(--d)*.36),#063d2c calc(var(--d)*.36) calc(var(--d)*.42));border-bottom:2px solid var(--shade)}
 #compass{align-self:center;justify-self:center;width:min(100%,calc(var(--d)*5.2));aspect-ratio:1.25;background:#2f0a0e;border-radius:14px;display:grid;grid-template:1fr 1.6fr 1fr/1fr 1.7fr 1fr;place-items:center;font-size:calc(var(--d)*.72)}
@@ -106,7 +108,8 @@ input{width:100%;height:50px;border:2px solid #cdb98a;border-radius:10px;backgro
 #hand .t{--w:min(var(--h),calc((100vw - 28px)/var(--c) - 3px));transition:transform .12s;position:relative}
 #hand .new{left:7px}
 #hand .sel{transform:translateY(-10px);outline:3px solid var(--gold)}
-#hand .ban{filter:brightness(.6)}
+#hand .ban{background:#d8cdb4}#hand .ban svg{opacity:.4}
+#hand .ban::after{content:"不能打";position:absolute;top:-8px;left:50%;transform:translateX(-50%);font:700 12px/18px "Noto Sans TC",sans-serif;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;white-space:nowrap}
 #hand .ting::after{content:"聽";position:absolute;top:-7px;right:-3px;font-size:12px;line-height:17px;width:17px;border-radius:50%;background:var(--jade);color:#fff;font-weight:700}
 #fx{position:absolute;inset:0;pointer-events:none}
 .shout{position:absolute;font-size:clamp(50px,min(16vw,21dvh),104px);line-height:1;color:var(--gold);-webkit-text-stroke:2px #3b0a10;paint-order:stroke;text-shadow:0 5px 0 #3b0a10;transform:translate(-50%,-50%);animation:pop 1.1s both;white-space:nowrap}
@@ -156,5 +159,5 @@ dialog form{margin-top:16px}
   .plate{padding-block:0;font-size:13px}.plate .k{width:19px;height:19px;font-size:14px}
   .top .river,#r0{min-height:calc(var(--d)*2.9)}
   #acts{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(var(--h)*1.75 + 6px);min-height:0;z-index:3}
-  #acts span{display:none}
+  #acts span{display:none}#acts .note{display:inline;background:#3b0a10;border-radius:8px;padding:4px 10px}
 }

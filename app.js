@@ -256,7 +256,11 @@ function renderGame() {
     const o = E.turnOpts(S, me);
     o.ankan.forEach(k => btn({ t: 'ankan', k }, '槓' + tile(k))); o.kakan.forEach(k => btn({ t: 'kakan', k }, '槓' + tile(k)));
     if (o.hu) btn({ t: 'hu' }, '自摸', 'hu');
-    if (!b.length) b.push(`<span>${sel >= 0 ? '再點一次打出' : '輪到你，點牌選取'}</span>`);
+    if (!b.length) {
+      const x = S.ban.find(k => hand.includes(k)); // 吃什麼不能馬上打什麼：把原因直接寫出來
+      if (x != null && (sel < 0 || hand[sel] === x)) b.push(`<span class="note">輪到你，剛吃${E.tileName(x)}，這手不能打${E.tileName(x)}</span>`);
+      else b.push(`<span>${sel >= 0 ? '再點一次打出' : '輪到你，點牌選取'}</span>`);
+    }
   } else if (S.phase === 'claim' && S.claim.opts[me] && !waiting) {
     const o = S.claim.opts[me], k = S.claim.tile;
     btn({ t: 'pass' }, '過', 'pass');
