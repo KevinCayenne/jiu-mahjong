@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>揪一桌麻將</title>
+<meta name="description" content="台灣 16 張線上麻將。開一桌、把連結傳給朋友，點開就入座，不用註冊。">
+<meta property="og:title" content="揪一桌麻將">
+<meta property="og:description" content="點開連結就入座，台灣 16 張，不用註冊。">
+<meta name="theme-color" content="#7a1f27">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='4' fill='%2312795a'/%3E%3Crect x='5' y='1' width='22' height='26' rx='4' fill='%23fbf3df'/%3E%3Cpath d='M9 9h14v8H9zM16 5v19' fill='none' stroke='%23c4262a' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BA%94%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D%E8%90%AC%E6%9D%B1%E5%8D%97%E8%A5%BF%E5%8C%97%E4%B8%AD%E7%99%BC%E7%99%BD%E6%98%A5%E5%A4%8F%E7%A7%8B%E5%86%AC%E6%A2%85%E8%98%AD%E7%AB%B9%E8%8F%8A1234%E6%8F%AA%E6%A1%8C%E9%BA%BB%E5%B0%87%E5%90%83%E7%A2%B0%E6%A7%93%E8%83%A1%E8%87%AA%E6%91%B8%E8%A3%9C%E8%8A%B1%E6%B5%81%E5%B1%80%E9%81%8E%E8%8E%8A">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous" defer></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<main id="home">
+  <div id="hero" aria-hidden="true"></div>
+  <form id="door" autocomplete="off">
+    <h1>揪一桌麻將</h1>
+    <p id="lead">台灣 16 張。開一桌，把連結傳給朋友，點開就入座；人不夠，電腦補位。</p>
+    <label for="nick">你的暱稱</label>
+    <input id="nick" name="nick" maxlength="8" placeholder="例如：阿宇" enterkeyhint="go">
+    <button class="big" id="go" type="submit">開新桌</button>
+    <div id="byCode">
+      <label for="codeIn">已經有房號？</label>
+      <div class="pair"><input id="codeIn" maxlength="10" placeholder="8 碼房號" autocapitalize="characters"><button type="button" id="codeGo">加入</button></div>
+    </div>
+    <button type="button" class="link" id="notThis" hidden>不加入，自己開新桌</button>
+  </form>
+</main>
+
+<main id="lobby" hidden>
+  <h2>等人入座</h2>
+  <div id="round"></div>
+  <section id="invite"></section>
+  <section id="cfg"></section>
+  <div id="start"></div>
+</main>
+
+<main id="game" hidden>
+  <header id="bar">
+    <div id="info"></div>
+    <nav>
+      <button data-do="say">喊話</button><button data-do="snd" id="snd">聲音</button><button data-do="rules">規則</button><button data-do="leave">離開</button>
+    </nav>
+  </header>
+  <section id="table">
+    <div class="seat top" id="s2"></div>
+    <div class="seat left" id="s3"></div>
+    <div id="compass"></div>
+    <div class="seat right" id="s1"></div>
+    <div class="river" id="r0"></div>
+    <div id="fx" aria-live="polite"></div>
+  </section>
+  <section id="mine"></section>
+  <div id="acts"></div>
+  <section id="hand"></section>
+  <div id="phrases" hidden></div>
+</main>
+
+<div id="over" hidden></div>
+<div id="toast" role="status"></div>
+
+<dialog id="rules">
+  <h2>這桌的規則</h2>
+  <p>台灣 16 張，湊齊五組面子加一對將就胡。莊家胡牌或流局連莊；兩家以上同時能胡時，由放槍者的下家優先（截胡）。牆剩 16 張流局。</p>
+  <dl>
+    <dt>1 台</dt><dd>門清、自摸、獨聽、中發白刻、圈風、門風、正花（每張）、槓上開花、搶槓、海底撈月、河底撈魚、莊家</dd>
+    <dt>2 台</dt><dd>平胡、全求人、三暗刻、花槓（四季或四君子湊齊）、連莊每次加 2</dd>
+    <dt>3 台</dt><dd>門清自摸</dd>
+    <dt>4 台</dt><dd>碰碰胡、混一色、小三元</dd>
+    <dt>5 台</dt><dd>四暗刻</dd>
+    <dt>8 台</dt><dd>五暗刻、清一色、大三元、小四喜、八仙過海（八張花，胡牌時計）</dd>
+    <dt>16 台</dt><dd>天胡、地胡、字一色、大四喜</dd>
+  </dl>
+  <p>平胡要無字無花、放槍胡、聽雙面。吃進來的那張不能馬上原張打出。不計嚦咕嚦咕、七搶一與過水。</p>
+  <form method="dialog"><button class="big">知道了</button></form>
+</dialog>
+</body>
+</html>
