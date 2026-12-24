@@ -26,7 +26,8 @@
     <p id="lead">台灣 16 張。開一桌，把連結傳給朋友，點開就入座；人不夠，電腦補位。</p>
     <label for="nick">你的暱稱</label>
     <input id="nick" name="nick" maxlength="8" placeholder="例如：阿宇" enterkeyhint="go">
-    <button class="big" id="go" type="submit">開新桌</button>
+    <button class="big" id="go" type="submit">揪朋友開桌</button>
+    <button class="big alt" id="solo" type="button">新手練習<small>跟三個電腦慢慢打</small></button>
     <div id="byCode">
       <label for="codeIn">已經有房號？</label>
       <div class="pair"><input id="codeIn" maxlength="10" placeholder="8 碼房號" autocapitalize="characters"><button type="button" id="codeGo">加入</button></div>
@@ -47,7 +48,7 @@
   <header id="bar">
     <div id="info"></div>
     <nav>
-      <button data-do="say">喊話</button><button data-do="snd" id="snd">聲音</button><button data-do="rules">規則</button><button data-do="leave">離開</button>
+      <button data-do="say">喊話</button><button data-do="snd" id="snd">聲音</button><button data-do="prefs">設定</button><button data-do="rules">規則</button><button data-do="leave">離開</button>
     </nav>
   </header>
   <section id="table">
@@ -66,6 +67,12 @@
 
 <div id="over" hidden></div>
 <div id="toast" role="status"></div>
+
+<dialog id="prefs">
+  <h2>節奏設定</h2>
+  <div id="pace"></div>
+  <form method="dialog"><button class="big">好了</button></form>
+</dialog>
 
 <dialog id="rules">
   <h2>這桌的規則</h2>
