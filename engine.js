@@ -134,8 +134,8 @@ export function score({ hand, melds, flowers, w, self, sw, rw, f = {} }) {
 // ---------- 牌局流程 ----------
 const BOTS = ['電腦中', '電腦發', '電腦白', '電腦春'];
 export const blankSeat = () => ({ id: null, name: '', bot: true, score: 0, hand: [], melds: [], flowers: [], river: [], auto: false, miss: 0 });
-export function newRoom(host, name) {
-  const S = { v: 1, epoch: 1, seq: 0, host, phase: 'lobby', cfg: { p: 0, rounds: 1, think: 20 }, P: [0, 1, 2, 3].map(blankSeat), n: 0, ev: { i: 0 } };
+export function newRoom(host, name, cfg) {
+  const S = { v: 1, epoch: 1, seq: 0, host, phase: 'lobby', cfg, P: [0, 1, 2, 3].map(blankSeat), n: 0, ev: { i: 0 } };
   Object.assign(S.P[0], { id: host, name, bot: false });
   return S;
 }

@@ -12,6 +12,7 @@ button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px
 .big{background:var(--jade);color:#fff;font-weight:900;font-size:18px;min-height:52px;width:100%;box-shadow:0 4px 0 var(--jade2)}
 .big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--jade2)}
 .big:disabled{opacity:.55}
+.big.alt{background:var(--ink);box-shadow:0 4px 0 #000}.big.alt small{font-weight:400;font-size:14px;margin-left:8px;opacity:.85}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* 牌 */
@@ -58,6 +59,9 @@ input{width:100%;height:50px;border:2px solid #cdb98a;border-radius:10px;backgro
 .seg{display:flex;gap:6px}.seg button{flex:1;padding:0 4px;font-size:15px;white-space:nowrap}
 .seg [aria-pressed=true]{background:var(--ivory);color:var(--ink);font-weight:700}
 #start{display:grid;gap:8px;text-align:center}
+.step{display:flex;align-items:center;gap:6px}.step b{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+.step button{width:56px;padding:0;font-size:20px;font-weight:700}.step button:disabled{opacity:.35}
+#pace{display:grid;gap:10px;margin:14px 0}#pace p{font-size:14px;color:#6b4a42}#pace button{background:#efe2c0}
 
 /* 牌桌 */
 #game{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:hidden;position:relative}
@@ -80,8 +84,10 @@ input{width:100%;height:50px;border:2px solid #cdb98a;border-radius:10px;backgro
 .river{display:grid;grid-template-columns:repeat(8,var(--d));gap:calc(var(--d)*.16) 1px;justify-content:center;align-content:start}
 .left .river,.right .river{grid-template-columns:repeat(4,var(--d))}
 .top .river,#r0{min-height:calc(var(--d)*4.4)}
-.hot{outline:2px solid var(--gold);outline-offset:1px;animation:drop .22s ease-out}
-@keyframes drop{from{transform:translateY(-14px) scale(1.25)}}
+.hot{background:linear-gradient(#ffe89a,var(--gold));outline:3px solid var(--gold);outline-offset:1px;position:relative;z-index:1;animation:glow 1.1s ease-in-out infinite alternate}
+@keyframes glow{to{outline-color:#fff;outline-offset:3px}}
+.throw{position:absolute;transform:translate(-50%,-50%);z-index:2}
+.throw .t{--w:clamp(54px,calc(var(--d)*2.8),92px);display:grid;outline:4px solid var(--gold);outline-offset:2px;box-shadow:0 10px 26px #000a}
 .melds{display:flex;flex-wrap:wrap;gap:4px 5px;justify-content:center}
 .melds .m{display:inline-flex;gap:1px}.melds .t{--w:calc(var(--d)*.78)}
 .melds .fl .t{--w:calc(var(--d)*.68)}
@@ -102,7 +108,9 @@ input{width:100%;height:50px;border:2px solid #cdb98a;border-radius:10px;backgro
 #acts button{background:var(--ivory);color:var(--ink);font-size:23px;line-height:1;min-width:58px;min-height:46px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:3px;box-shadow:0 4px 0 var(--shade)}
 #acts .hu{background:var(--gold);color:#7a1216;box-shadow:0 4px 0 #b98a26;font-size:27px;min-width:78px}
 #acts .pass{background:#3b0a10;color:var(--ivory);box-shadow:none}
+#acts .from{display:flex;align-items:center;gap:8px;margin-right:auto}#acts .from small{font-size:13px;line-height:1.3;text-align:right}
 #acts .t{--w:21px;box-shadow:0 1px 0 var(--shade)}
+#acts .from .t{--w:38px;outline:3px solid var(--gold);outline-offset:1px}
 #acts span{font-size:15px;color:#f3d6c6;font-family:inherit}
 #hand{display:grid;grid-template-columns:repeat(var(--c),auto);gap:9px 3px;justify-content:center;align-content:end;padding-bottom:calc(var(--h)*.16);min-height:calc(var(--h)*2.9)}
 #hand .t{--w:min(var(--h),calc((100vw - 28px)/var(--c) - 3px));transition:transform .12s;position:relative}
@@ -159,5 +167,6 @@ dialog form{margin-top:16px}
   .plate{padding-block:0;font-size:13px}.plate .k{width:19px;height:19px;font-size:14px}
   .top .river,#r0{min-height:calc(var(--d)*2.9)}
   #acts{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(var(--h)*1.75 + 6px);min-height:0;z-index:3}
+  #acts .from{background:#3b0a10;border-radius:10px;padding:5px 8px}#acts .from .t{--w:32px}
   #acts span{display:none}#acts .note{display:inline;background:#3b0a10;border-radius:8px;padding:4px 10px}
 }

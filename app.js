@@ -2,6 +2,7 @@
 import * as E from './engine.js';
 import { openRoom, newCode, cleanCode, rid } from './net.js';
 import { installTiles, tile, back } from './tiles.js';
+import { FRIENDS, PRACTICE, fixCfg, stepCfg, canStep, label, limitMs, botMs } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -12,8 +13,8 @@ const HB = 2500, LOST = 9000, OFF = 12000, BAD = /[<>"'&`]/g;
 
 let pid, name = LS.get('name') || '', code = '', net = null, S = null;
 let dl = 0;                              // 目前這一步的截止時間（本機時鐘），0 為不限時
-let H = { n: -1, at: 0, rd: 0 };         // 房主計時：這一步何時開始、電腦想多久
-let seenAt = {}, grace = 0, last = 0, hbAt = 0, hiAt = 0, reAt = 0, kickAt = 0, warnAt = 0, pend = null, sel = -1, evSeen = -1, sound = LS.get('snd') !== '0';
+let H = { n: -1, at: 0, rd: 0, bot: {} }; // 房主計時：這一步何時開始、電腦想多久、電腦想好的吃碰
+let seenAt = {}, grace = 0, last = 0, hbAt = 0, hiAt = 0, reAt = 0, kickAt = 0, warnAt = 0, pend = null, sel = -1, evSeen = -1, discSeen = '', sound = LS.get('snd') !== '0';
 
 const seatOf = id => S ? S.P.findIndex(p => p.id === id) : -1;
 const mine = () => seatOf(pid);
@@ -40,9 +41,9 @@ function sendState() { reAt = Date.now(); net.send({ t: 'st', s: { ...S, tl: dl 
 function push() {
   S.seq++;
   if (H.n !== S.n) {
-    const now = Date.now(), th = S.cfg.think * 1000;
-    H = { n: S.n, at: now, rd: 650 + Math.random() * 750 };
-    dl = S.phase === 'over' ? now + 40000 : S.phase === 'end' || S.phase === 'lobby' || !th ? 0 : now + (S.phase === 'claim' ? Math.min(th, 12000) : th);
+    const now = Date.now(), ms = limitMs(S);
+    H = { n: S.n, at: now, rd: botMs(S.cfg), bot: {} };
+    dl = ms ? now + ms : 0;
   }
   save(); sendState(); render();
 }
@@ -53,6 +54,7 @@ function consider(s) {
   if (!s || !Array.isArray(s.P) || s.P.length !== 4) return;
   if (S) { const c = cmp(ver(s), ver(S)); if (c <= 0) { if (c < 0 && isHost()) resend(); return; } }
   S = JSON.parse(JSON.stringify(s), (_, v) => typeof v === 'string' ? v.replace(BAD, '') : v); // 別人送來的字串一律去掉 HTML 符號
+  S.cfg = fixCfg(S.cfg);
   dl = s.tl < 0 ? 0 : Date.now() + s.tl; delete S.tl;
   if (pend && pend.n !== S.n) pend = null;
   save();
@@ -122,7 +124,10 @@ function hostTick(now) {
     for (const q of Object.keys(S.claim.opts)) {
       if (S.phase !== 'claim' || S.claim.res[q]) continue;
       const p = S.P[q];
-      if (auto(p) ? ready : late) ch = E.act(S, +q, auto(p) ? E.botAct(S, +q) : { t: S.claim.opts[q].hu ? 'hu' : 'pass' }) || ch;
+      if (auto(p)) {
+        const a = H.bot[q] ||= E.botAct(S, +q);
+        if (a.t === 'pass' ? now > H.at + Math.min(H.rd, 600) : ready) ch = E.act(S, +q, a) || ch; // 不吃不碰就別讓大家等
+      } else if (late) ch = E.act(S, +q, { t: S.claim.opts[q].hu ? 'hu' : 'pass' }) || ch;
     }
   }
   if (ch) push();
@@ -138,13 +143,13 @@ function tick() {
   if (net.up && net.upSince && now - Math.max(net.echo, net.upSince, kickAt) > 7500) { kickAt = now; net.kick(); } // 連線看似還在、其實已斷
   if (!net.up && now - warnAt > 9000) { if (warnAt) toast('連不上連線主機，重試中…'); warnAt = now; }
   if (now - hbAt > HB) { hbAt = now; net.send({ t: 'hb', v: S && ver(S) }); if (!S || mine() < 0) hello(); }
-  if (!S) { if (net.upSince && now - net.upSince > 4500) { S = E.newRoom(pid, name); S.epoch = 0; push(); } return clock(now); } // 沒人在就先開著等；原房主回來時以他的為準
+  if (!S) { if (net.upSince && now - net.upSince > 4500) { S = E.newRoom(pid, name, myCfg()); S.epoch = 0; push(); } return clock(now); } // 沒人在就先開著等；原房主回來時以他的為準
   if (pend && now - pend.at > 1500) { pend.at = now; net.send({ t: 'act', n: pend.n, a: pend.a }); }
   const alone = S.P.every(p => !p.id || p.id === pid);
   if (isHost()) { if (now > grace && (alone || now - net.echo < LOST)) hostTick(now); }
   else if (mine() >= 0 && now > grace && now - (seenAt[S.host] || 0) > (S.phase === 'lobby' ? 45000 : LOST) && now - net.echo < 4000 && net.upSince && now - net.upSince > LOST) {
     const next = S.P.find(p => p.id && p.id !== S.host && (p.id === pid || now - (seenAt[p.id] || 0) < 7000));
-    if (next && next.id === pid) { S.epoch++; S.host = pid; H = { n: S.n, at: now, rd: 900 }; toast('房主斷線，由你的裝置接手'); push(); }
+    if (next && next.id === pid) { S.epoch++; S.host = pid; H = { n: S.n, at: now, rd: 900, bot: {} }; toast('房主斷線，由你的裝置接手'); push(); }
   }
   clock(now);
 }
@@ -152,13 +157,28 @@ function tick() {
 try { new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))).onmessage = tick; } catch { setInterval(tick, 250); }
 
 // ---------- 進出房間 ----------
-async function enter(c, fresh) {
+const cfgKey = solo => solo ? 'cfgSolo' : 'cfg'; // 練習與朋友桌各記各的設定
+function myCfg(solo) {
+  let c; try { c = JSON.parse(LS.get(cfgKey(solo))); } catch { /* 壞掉就用預設 */ }
+  return fixCfg(c, solo ? PRACTICE : FRIENDS);
+}
+function setCfg(cfg) {
+  if (!isHost()) return;
+  S.cfg = cfg; LS.set(cfgKey(S.solo), JSON.stringify(cfg)); push();
+}
+// 自己練習不必連線：沿用房主流程，只是訊息不送出去
+const soloNet = () => ({ up: true, upSince: 0, get echo() { return Date.now(); }, send() {}, close() {}, kick() {} });
+
+async function enter(c, fresh, solo) {
   code = c; name = cleanName($('nick').value || name); LS.set('name', name); SS.set('in', c);
   history.replaceState(null, '', '#' + c);
   const now = Date.now();
-  S = fresh ? E.newRoom(pid, name) : load(c);
-  if (S) { S.P.forEach(p => { if (p.id) seenAt[p.id] = now; }); evSeen = S.ev.i; H.n = S.n; H.at = now; }
+  S = fresh ? E.newRoom(pid, name, myCfg(solo)) : load(c);
+  if (solo) S.solo = true;
+  else if (S?.solo && S.host !== pid) S = null; // 別的分頁的練習局
+  if (S) { S.P.forEach(p => { if (p.id) seenAt[p.id] = now; }); S.cfg = fixCfg(S.cfg, S.solo ? PRACTICE : FRIENDS); evSeen = S.ev.i; discSeen = discKey(); H.n = S.n; H.at = now; H.rd = botMs(S.cfg); }
   grace = fresh ? 0 : now + 4500; last = now; dl = 0; hiAt = 0;
+  if (S?.solo) { net = soloNet(); grace = 0; if (fresh) { E.startGame(S); push(); } else render(); return; }
   view('lobby'); render();
   try { net = await openRoom(c, pid, recv); } catch { return toast('連線元件載入失敗，請重新整理'); }
   net.onUp = () => { hiAt = 0; fresh ? push() : hello(); fresh = false; };
@@ -197,6 +217,13 @@ function render() {
   if (!S) { view('lobby'); put('round', '<div class="felt">找房間中…</div>'); for (const x of ['invite', 'cfg', 'start']) put(x, ''); return; }
   if (S.phase === 'lobby') { view('lobby'); $('over').hidden = true; return renderLobby(); }
   view('game'); renderGame(); renderOver(); effects();
+  put('pace', `${paceRows()}<p>${isHost() ? '改了從下一手開始算。' : '只有房主能改。'}</p>`);
+}
+function paceRows() {
+  const h = isHost(), c = S.cfg;
+  const step = (k, d, x, t) => `<button data-step="${k}" data-d="${d}" aria-label="${t}${d < 0 ? '減少' : '增加'}" ${canStep(c, k, d) ? '' : 'disabled'}>${x}</button>`;
+  return [['think', '每手時間'], ['claim', '吃碰胡'], ['bot', '電腦出手']].map(([k, t]) =>
+    `<div class="opt"><span>${t}</span><div class="step">${h ? step(k, -1, '－', t) : ''}<b>${label(c, k)}</b>${h ? step(k, 1, '＋', t) : ''}</div></div>`).join('');
 }
 function renderLobby() {
   const me = mine(), v = me < 0 ? 0 : me, n = S.P.filter(p => p.id).length;
@@ -207,7 +234,7 @@ function renderLobby() {
   put('invite', `<b>把連結傳給朋友，點開就入座</b><output>${esc(link())}</output><div class="row"><a href="https://line.me/R/share?text=${encodeURIComponent(`${name} 揪你打麻將，點開就入座：\n${link(true)}`)}" target="_blank" rel="noopener">用 LINE 傳</a><button data-do="copy">複製連結</button></div><small>房號 ${esc(code.slice(0, 4))} ${esc(code.slice(4))}　<span id="netok"></span></small>`);
   const h = isHost(), c = S.cfg;
   const opt = (t, k, os) => `<div class="opt"><span>${t}</span><div class="seg">${os.map(([v, l]) => h ? `<button data-cfg="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${l}</button>` : c[k] === v ? `<b>${l}</b>` : '').join('')}</div></div>`;
-  put('cfg', opt('底／台', 'p', E.PRESETS.map((x, i) => [i, x.join('／')])) + opt('打多久', 'rounds', [[1, '一圈'], [2, '兩圈'], [4, '一將']]) + opt('每手時間', 'think', [[20, '20 秒'], [40, '40 秒'], [0, '不限']]));
+  put('cfg', opt('底／台', 'p', E.PRESETS.map((x, i) => [i, x.join('／')])) + opt('打多久', 'rounds', [[1, '一圈'], [2, '兩圈'], [4, '一將']]) + paceRows());
   put('start', h ? `<button class="big" data-do="start">${n < 4 ? `開打（${4 - n} 個空位電腦補）` : '開打'}</button><button class="link" style="color:inherit" data-do="leave">離開</button>` : `<b>${me < 0 ? '座位滿了' : '等房主開打'}</b><button class="link" style="color:inherit" data-do="leave">離開</button>`);
 }
 
@@ -263,6 +290,7 @@ function renderGame() {
     }
   } else if (S.phase === 'claim' && S.claim.opts[me] && !waiting) {
     const o = S.claim.opts[me], k = S.claim.tile;
+    b.push(`<div class="from"><small>${esc(S.P[S.claim.from].name)}<br>${S.claim.rob ? '要加槓' : '打出'}</small>${tile(k)}</div>`);
     btn({ t: 'pass' }, '過', 'pass');
     (o.chi || []).forEach(c => btn({ t: 'chi', k: c }, '吃' + [c, c + 1, c + 2].filter(x => x !== k).map(x => tile(x)).join('')));
     if (o.pon) btn({ t: 'pon' }, '碰'); if (o.kan) btn({ t: 'kan' }, '槓'); if (o.hu) btn({ t: 'hu' }, '胡', 'hu');
@@ -317,10 +345,27 @@ function speak(x) {
   const u = new SpeechSynthesisUtterance(x); u.lang = 'zh-TW'; u.rate = 1.35; speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 const CALL = { chi: '吃', pon: '碰', kan: '槓', hu: '胡', zimo: '自摸', draw: '流局', flower: '補花' };
+const discKey = () => S.last ? [S.rw, S.dealer, S.streak, S.last.s, S.last.k, S.P[S.last.s].river.length].join() : '';
+// 別人打的牌：先在他面前放大停一下，再落進牌池
+function throwTile(s, k) {
+  document.querySelectorAll('.throw').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'throw'; d.style.cssText = at(s); d.innerHTML = tile(k); $('fx').append(d);
+  const to = $('table').querySelector('.river .hot'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (to && !still) {
+    const a = d.getBoundingClientRect(), b = to.getBoundingClientRect(), c = 'translate(-50%,-50%)';
+    const go = `translate(${b.x + b.width / 2 - a.x - a.width / 2}px,${b.y + b.height / 2 - a.y - a.height / 2}px) ${c} scale(${b.width / a.width})`;
+    d.animate([{ transform: `${c} scale(1.5)`, opacity: 0 }, { transform: `${c} scale(1)`, opacity: 1, offset: .12 }, { transform: `${c} scale(1)`, opacity: 1, offset: .8, easing: 'ease-in' }, { transform: go, opacity: 1 }], { duration: 1200, fill: 'both' });
+  }
+  setTimeout(() => d.remove(), 1200);
+}
 function effects() {
+  const dk = discKey(); // 看棄牌本身而不看事件：下家馬上補花時，事件會被蓋掉
+  if (dk !== discSeen) {
+    discSeen = dk;
+    if (dk) { beep(1500, .06, 'square', .09); speak(E.tileName(S.last.k)); if (S.last.s !== mine()) throwTile(S.last.s, S.last.k); }
+  }
   const e = S.ev; if (!e || e.i === evSeen) return;
   evSeen = e.i;
-  if (e.t === 'd') { beep(1500, .06, 'square', .09); speak(E.tileName(e.k)); }
   if (CALL[e.t]) { pop(`shout k ${e.t === 'flower' ? 'sm' : ''}`, e.s, CALL[e.t], 1100); beep(e.t === 'flower' ? 880 : 420, .25, 'triangle', .16); if (e.t !== 'flower') speak(e.t === 'hu' ? '胡了' : CALL[e.t]); }
   const me = mine();
   if (S.phase === 'turn' && S.turn === me || S.phase === 'claim' && S.claim.opts[me]) { beep(990, .16); navigator.vibrate?.(25); }
@@ -332,12 +377,17 @@ async function copy() {
   catch { const r = document.createRange(); r.selectNodeContents(document.querySelector('#invite output')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('請長按連結複製'); }
 }
 document.addEventListener('click', e => {
-  const x = e.target.closest('[data-act],[data-do],[data-cfg],[data-i],[data-say]');
+  const x = e.target.closest('[data-act],[data-do],[data-cfg],[data-step],[data-i],[data-say]');
   if (!x || !x.dataset.say) $('phrases').hidden = true;
   if (!x) { if (sel >= 0 && S) { sel = -1; render(); } return; }
   const d = x.dataset;
   if (d.act) return send(JSON.parse(d.act));
-  if (d.cfg) { S.cfg[d.cfg] = +d.v; return push(); }
+  if (d.cfg) return setCfg({ ...S.cfg, [d.cfg]: +d.v });
+  if (d.step) { // 重畫後把焦點放回同一顆鈕，鍵盤才能連按
+    const q = `#${x.closest('section,dialog').id} [data-step="${d.step}"]`;
+    setCfg(stepCfg(S.cfg, d.step, +d.d));
+    return (document.querySelector(`${q}[data-d="${d.d}"]:enabled`) || document.querySelector(`${q}:enabled`))?.focus();
+  }
   if (d.say) { net.send({ t: 'say', x: +d.say }); say(mine(), PHRASES[d.say]); $('phrases').hidden = true; return; }
   if (d.i) {
     const i = +d.i, k = S.P[mine()].hand[i], can = S.phase === 'turn' && S.turn === mine() && !(pend && pend.n === S.n);
@@ -345,7 +395,7 @@ document.addEventListener('click', e => {
     sel = i === sel ? -1 : i; return render();
   }
   ({
-    copy, start: () => { audio(); E.startGame(S); push(); }, rules: () => $('rules').showModal(),
+    copy, start: () => { audio(); E.startGame(S); push(); }, rules: () => $('rules').showModal(), prefs: () => $('prefs').showModal(),
     snd: () => { sound = !sound; LS.set('snd', sound ? '1' : '0'); $('snd').setAttribute('aria-pressed', sound); if (!sound) window.speechSynthesis?.cancel(); },
     say: () => { $('phrases').innerHTML = PHRASES.map((p, i) => `<button data-say="${i}">${p}</button>`).join(''); $('phrases').hidden = false; },
     leave: () => { if (x.dataset.sure || S?.phase !== 'turn' && S?.phase !== 'claim') return leave(); x.dataset.sure = 1; x.textContent = '確定？'; setTimeout(() => { delete x.dataset.sure; x.textContent = '離開'; }, 3000); },
@@ -360,11 +410,12 @@ document.addEventListener('click', e => {
   $('nick').value = name;
   let target = cleanCode(location.hash.slice(1));
   const door = () => {
-    $('go').textContent = target ? '入座' : '開新桌'; $('byCode').hidden = !!target; $('notThis').hidden = !target;
+    $('go').textContent = target ? '入座' : '揪朋友開桌'; $('byCode').hidden = $('solo').hidden = !!target; $('notThis').hidden = !target;
     if (target) $('lead').textContent = '朋友揪你打麻將。取個暱稱就能入座，不用註冊。';
   };
   door();
   $('door').addEventListener('submit', e => { e.preventDefault(); audio(); target ? enter(target) : enter(newCode(), true); });
+  $('solo').addEventListener('click', () => { audio(); enter(newCode(), true, true); });
   $('codeGo').addEventListener('click', () => { const c = cleanCode($('codeIn').value); if (!c) return toast('房號是 8 碼英數字'); audio(); enter(c); });
   $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('codeGo').click(); } });
   $('notThis').addEventListener('click', () => { target = ''; history.replaceState(null, '', location.pathname + location.search); $('lead').textContent = '台灣 16 張。開一桌，把連結傳給朋友，點開就入座；人不夠，電腦補位。'; door(); });
